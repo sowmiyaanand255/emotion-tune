@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EmotionTune 🎵</title>
+<style>
+:root{
+  --bg-start:#121212;--bg-end:#1f1f1f;--accent:#ffd166;--text:#fff;
+}
+body{
+  margin:0;font-family:"Poppins",sans-serif;
+  background:linear-gradient(135deg,var(--bg-start),var(--bg-end));
+  color:var(--text);text-align:center;padding:1rem;
+  transition:background 1s ease-in-out;
+}
+h1{color:var(--accent);}
+.upload-label{
+  border:2px dashed var(--accent);color:var(--accent);
+  padding:0.4rem 0.8rem;border-radius:8px;cursor:pointer;
+}
+#fileInput{display:none;}
+section{margin-top:1rem;padding:1rem;border-radius:12px;background:rgba(255,255,255,0.05);}
+h2{color:var(--accent);}
+ul{list-style:none;padding:0;max-width:400px;margin:auto;text-align:left;}
+li{padding:0.5rem 1rem;margin:0.3rem 0;border-radius:8px;background:rgba(255,255,255,0.08);cursor:pointer;}
+li:hover{background:rgba(255,255,255,0.2);}
+.controls{display:flex;justify-content:center;gap:0.6rem;margin-top:1rem;}
+button{
+  background:var(--accent);border:none;border-radius:50%;
+  padding:0.6rem 0.9rem;font-size:1.2rem;cursor:pointer;
+  transition:transform 0.2s;
+}
+button:hover{transform:scale(1.1);}
+</style>
+</head>
+<body>
+
+<h1>EmotionTune 🎶</h1>
+<label for="fileInput" class="upload-label">+ Add Songs</label>
+<input id="fileInput" type="file" accept="audio/*" multiple>
+
+<div id="sections"></div>
+
+<div class="controls">
+  <button id="prev">⏮</button>
+  <button id="play">▶</button>
+  <button id="next">⏭</button>
+</div>
+
+<audio id="audio"></audio>
+
+<script>
+const moods={
+  happy:{emoji:"😊",color:["#fff2cc","#ffd6a5"],songs:[]},
+  sad:{emoji:"😢",color:["#d3d3d8","#8c9fbf"],songs:[]},
+  chill:{emoji:"😌",color:["#cfe8f7","#9ad3f5"],songs:[]}
+};
+const moodNames=Object.keys(moods);
+let curMood=0,curIndex=0,currentList=[];
+const audio=document.getElementById('audio');
+const playBtn=document.getElementById('play');
+const prevBtn=document.getElementById('prev');
+const nextBtn=document.getElementById('next');
+const sections=document.getElementById('sections');
+
+function detectMood(name){
+  name=name.toLowerCase();
+  if(/love|dance|happy|party/.test(name)) return 'happy';
+  if(/sad|cry|alone|rain/.test(name)) return 'sad';
+  if(/chill|calm|relax|lofi/.test(name)) return 'chill';
+  return 'chill';
+}
+
+fileInput.onchange=e=>{
+  for(const f of e.target.files){
+    const mood=detectMood(f.name);
+    moods[mood].songs.push({title:f.name,src:URL.createObjectURL(f)});
+  }
+  renderPlaylists();
+};
+
+function renderPlaylists(){
+  sections.innerHTML='';
+  for(const m of moodNames){
+    const mood=moods[m];
+    if(!mood.songs.length) continue;
+    const sec=document.createElement('section');
+    sec.innerHTML=`<h2>${mood.emoji} ${m.charAt(0).toUpperCase()+m.slice(1)} Songs</h2>`;
+    const ul=document.createElement('ul');
+    mood.songs.forEach((s,i)=>{
+      const li=document.createElement('li');
+      li.textContent=s.title;
+      li.onclick=()=>loadSong(m,i);
+      ul.appendChild(li);
+    });
+    sec.appendChild(ul);
+    sections.appendChild(sec);
+  }
+}
+
+function loadSong(mood,i){
+  const moodData=moods[mood];
+  currentList=moodData.songs;
+  curMood=moodNames.indexOf(mood);
+  curIndex=i;
+  audio.src=currentList[i].src;
+  setBg(...moodData.color);
+  audio.play();
+  playBtn.textContent='⏸';
+}
+
+function setBg(a,b){
+  document.documentElement.style.setProperty('--bg-start',a);
+  document.documentElement.style.setProperty('--bg-end',b);
+}
+
+playBtn.onclick=()=>{
+  if(!audio.src) return firstPlay();
+  if(audio.paused){audio.play();playBtn.textContent='⏸';}
+  else{audio.pause();playBtn.textContent='▶';}
+};
+
+function firstPlay(){
+  for(const m of moodNames)
+    if(moods[m].songs.length){loadSong(m,0);return;}
+  alert("Upload songs first!");
+}
+
+function changeSong(step){
+  if(!currentList.length) return firstPlay();
+  curIndex+=step;
+  if(curIndex<0){
+    do{curMood=(curMood-1+moodNames.length)%moodNames.length;}while(!moods[moodNames[curMood]].songs.length);
+    currentList=moods[moodNames[curMood]].songs;
+    curIndex=currentList.length-1;
+  }
+  if(curIndex>=currentList.length){
+    do{curMood=(curMood+1)%moodNames.length;}while(!moods[moodNames[curMood]].songs.length);
+    currentList=moods[moodNames[curMood]].songs;
+    curIndex=0;
+  }
+  const m=moodNames[curMood];
+  audio.src=currentList[curIndex].src;
+  setBg(...moods[m].color);
+  audio.play();
+  playBtn.textContent='⏸';
+}
+
+nextBtn.onclick=()=>changeSong(1);
+prevBtn.onclick=()=>changeSong(-1);
+audio.onended=()=>changeSong(1);
+</script>
+</body>
+</html>
